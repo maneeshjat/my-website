@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Camera Consent & Capture</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;background:#f6fafc;color:#071233;padding:20px}
+    .card{max-width:720px;margin:24px auto;padding:18px;border-radius:12px;background:white;box-shadow:0 6px 24px rgba(10,20,40,0.08)}
+    button{background:#0b5fff;color:white;border:none;padding:10px 12px;border-radius:8px;cursor:pointer}
+    #preview{width:100%;max-width:480px;border-radius:8px;background:#000;display:block}
+    .muted{color:#6b7280}
+    .danger{color:#b91c1c}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Photo Capture — With Your Consent</h2>
+    <p class="muted">This page requests access to your camera only if you explicitly consent. The photo will <strong>not</strong> be uploaded anywhere automatically — you will be offered a download of the image and a copyable report text you can send where you choose.</p>
+
+    <h3>Why we need a photo</h3>
+    <ul class="muted">
+      <li>To confirm identity in a dispute or report</li>
+      <li>To attach to an incident report for a legitimate investigation</li>
+    </ul>
+
+    <p class="muted"><strong>By clicking “I consent” you agree:</strong> you voluntarily allow this site to access your camera and capture a photo. You can cancel at any time. Do not use this page to capture others without their permission.</p>
+
+    <div class="row">
+      <button id="consentBtn">I consent — open camera</button>
+      <button id="declineBtn" style="background:#e5e7eb;color:#111">I do not consent</button>
+    </div>
+
+    <div id="cameraSection" style="display:none;margin-top:14px">
+      <video id="video" autoplay playsinline style="width:100%;max-width:480px;border-radius:8px;background:#000"></video>
+      <canvas id="canvas" style="display:none"></canvas>
+
+      <div class="row">
+        <button id="captureBtn">Take photo</button>
+        <button id="stopBtn" style="background:#ef4444">Stop camera</button>
+        <span id="status" class="muted"></span>
+      </div>
+
+      <div id="resultArea" style="margin-top:12px;display:none">
+        <h4>Captured photo</h4>
+        <img id="preview" alt="Captured photo preview"/>
+        <div class="row" style="margin-top:8px">
+          <a id="downloadLink" download="photo.png"><button>Download image</button></a>
+          <button id="retakeBtn" style="background:#f59e0b">Retake</button>
+          <button id="generateReport" style="background:#10b981">Generate report text</button>
+        </div>
+        <pre id="report" style="background:#f3f4f6;padding:10px;border-radius:8px;margin-top:10px;display:none"></pre>
+      </div>
+    </div>
+
+    <p class="muted" style="margin-top:12px">Privacy note: This page does not upload images. If you want automatic upload to a server, you must implement secure storage, explicit consent flows, privacy policy, and retention rules. I can help with that separately.</p>
+    <p class="danger" style="margin-top:6px">Do not use this tool to capture photos of others without permission — doing so may be illegal.</p>
+  </div>
+
+<script>
+const consentBtn = document.getElementById('consentBtn');
+const declineBtn = document.getElementById('declineBtn');
+const cameraSection = document.getElementById('cameraSection');
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const captureBtn = document.getElementById('captureBtn');
+const stopBtn = document.getElementById('stopBtn');
+const resultArea = document.getElementById('resultArea');
+const preview = document.getElementById('preview');
+const downloadLink = document.getElementById('downloadLink');
+const retakeBtn = document.getElementById('retakeBtn');
+const status = document.getElementById('status');
+const generateReport = document.getElementById('generateReport');
+const reportEl = document.getElementById('report');
+
+let stream = null;
+
+consentBtn.addEventListener('click', async () => {
+  // Open camera only after explicit consent
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    video.srcObject = stream;
+    cameraSection.style.display = 'block';
+    status.textContent = 'Camera active. Position yourself and click "Take photo".';
+  } catch (err) {
+    console.error(err);
+    alert('Could not access camera. Make sure you allowed camera permission and that your device has one.');
+  }
+});
+
+declineBtn.addEventListener('click', () => {
+  alert('You chose not to consent. Camera will not be opened.');
+});
+
+stopBtn.addEventListener('click', ()=> {
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    video.srcObject = null;
+    status.textContent = 'Camera stopped.';
+  }
+});
+
+captureBtn.addEventListener('click', () => {
+  if (!stream) return alert('Camera not active.');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    preview.src = url;
+    downloadLink.href = url;
+    resultArea.style.display = 'block';
+    reportEl.style.display = 'none';
+  }, 'image/png');
+});
+
+retakeBtn.addEventListener('click', () => {
+  // clear preview
+  preview.src = '';
+  resultArea.style.display = 'none';
+  reportEl.style.display = 'none';
+});
+
+generateReport.addEventListener('click', () => {
+  const ts = new Date().toLocaleString();
+  const reportText = [
+    `Report created: ${ts}`,
+    `Capture method: Consent-based selfie capture from ${location.hostname}`,
+    `Note: Image downloaded by the visitor and not uploaded automatically.`,
+    '',
+    'Suggested next steps:',
+    '- Save the downloaded image securely.',
+    '- Attach the image to an official complaint or email to the appropriate authority.',
+    '- Do not share private ID numbers or passwords in the report.'
+  ].join('\\n');
+  reportEl.textContent = reportText;
+  reportEl.style.display = 'block';
+});
+</script>
+</body>
+</html>
